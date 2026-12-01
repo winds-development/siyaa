@@ -10,3 +10,5 @@ Prefix: `.`  — send `.help` for all commands.
 24/7: join a voice channel and send `.247`.
 
 Optional env var: `SUPPORT_URL` adds the "Support" button under `.help`.
+
+Lavalink: the bot tries several free public v4 nodes automatically (edit DEFAULT_NODES in index.js to change).

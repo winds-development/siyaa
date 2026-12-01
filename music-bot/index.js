@@ -32,19 +32,31 @@ const client = new Client({
   ],
 });
 
+// Free public Lavalink v4 nodes (several, so the bot keeps working if one is down).
+// Override with LAVALINK_NODES (JSON) or a single node via LAVALINK_HOST/PASSWORD/SECURE.
+const DEFAULT_NODES = [
+  { name: 'Millo',     url: 'lava-v4.millohost.my.id:443',  auth: 'https://discord.gg/mjS5J2K3ep', secure: true },
+  { name: 'Trinium',   url: 'lavalink-v4.triniumhost.com:443', auth: 'free', secure: true },
+  { name: 'Trinium-2', url: 'lavalink.triniumhost.com:4333', auth: 'free', secure: false },
+  { name: 'Jirayu',    url: 'lavalink.jirayu.net:443',      auth: 'youshallnotpass', secure: true },
+];
+
 function loadNodes() {
   if (process.env.LAVALINK_NODES) {
     try {
       const arr = JSON.parse(process.env.LAVALINK_NODES);
       if (Array.isArray(arr) && arr.length) return arr;
-    } catch { console.error('❌ LAVALINK_NODES is not valid JSON, using default node'); }
+    } catch { console.error('❌ LAVALINK_NODES is not valid JSON, using default nodes'); }
   }
-  return [{
-    name: process.env.LAVALINK_NAME || 'CloudeWave',
-    url: process.env.LAVALINK_HOST || 'lavalink.cloudewave.in:2336',
-    auth: process.env.LAVALINK_PASSWORD || 'cloudewave.in',
-    secure: process.env.LAVALINK_SECURE === 'true',
-  }];
+  if (process.env.LAVALINK_HOST) {
+    return [{
+      name: process.env.LAVALINK_NAME || 'Custom',
+      url: process.env.LAVALINK_HOST,
+      auth: process.env.LAVALINK_PASSWORD || 'youshallnotpass',
+      secure: process.env.LAVALINK_SECURE === 'true',
+    }];
+  }
+  return DEFAULT_NODES;
 }
 
 const shoukaku = new Shoukaku(new Connectors.DiscordJS(client), loadNodes(),
@@ -936,7 +948,7 @@ client.on('voiceStateUpdate', (oldState) => {
   if (ch && ch.members.filter((m) => !m.user.bot).size === 0) cleanup(gid);
 });
 
-client.once('ready', () => {
+client.once('clientReady', () => {
   console.log(`✅ Logged in as ${client.user.tag}`);
   client.user.setPresence({
     activities: [{ name: STATUS_TEXT, type: ActivityType.Listening }],
