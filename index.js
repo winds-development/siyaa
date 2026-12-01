@@ -23,19 +23,22 @@ http.createServer((req, res) => {
 }).listen(process.env.PORT || 3000, () => console.log(`🌐 Web server on port ${process.env.PORT || 3000}`));
 
 // ───────────── client + lavalink ─────────────
-// Device badge shown on the avatar next to the status (console/gamepad icon like F.R.I.D.A.Y).
-// Change with env DEVICE_BADGE: 'Discord Embedded' (console icon), 'Discord Android' (phone), 'Discord Client' (desktop)
-const DEVICE_BADGE = process.env.DEVICE_BADGE || 'Discord Embedded';
+// Device badge shown on the avatar instead of the plain status dot (VR headset icon like F.R.I.D.A.Y).
+// Change with env DEVICE_BADGE: 'Discord VR' (VR icon, default), 'Discord Android' / 'Discord iOS' (phone icon).
+// Note: 'Discord Client' / 'Discord Web' / 'Discord Embedded' show a plain dot.
+const DEVICE_BADGE = process.env.DEVICE_BADGE || 'Discord VR';
 try {
   const wsPath = require.resolve('@discordjs/ws', { paths: [require.resolve('discord.js')] });
   const { DefaultWebSocketManagerOptions } = require(wsPath);
   DefaultWebSocketManagerOptions.identifyProperties.browser = DEVICE_BADGE;
+  DefaultWebSocketManagerOptions.identifyProperties.device = DEVICE_BADGE;
+  console.log('📟 Device badge:', JSON.stringify(DefaultWebSocketManagerOptions.identifyProperties));
 } catch (e) {
   console.warn('Could not set device badge:', e.message);
 }
 
 const client = new Client({
-  ws: { properties: { browser: DEVICE_BADGE } },
+  ws: { properties: { browser: DEVICE_BADGE, device: DEVICE_BADGE } },
   intents: [
     GatewayIntentBits.Guilds,
     GatewayIntentBits.GuildMessages,
