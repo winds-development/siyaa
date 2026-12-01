@@ -14,7 +14,7 @@ const { drawCard, loadArt } = require('./card');
 const PREFIX = process.env.PREFIX || '.';
 const AUTOPLAY_DEFAULT = (process.env.AUTOPLAY_DEFAULT || 'true') === 'true';
 const IDLE_LEAVE_MS = 2 * 60 * 1000;
-const STATUS_TEXT = process.env.STATUS_TEXT || 'good listeners';
+const STATUS_TEXT = process.env.STATUS_TEXT || 'Good Listeners';
 
 // ───────────── keep-alive web server (Render needs an open port; ping it with UptimeRobot) ─────────────
 http.createServer((req, res) => {
@@ -23,7 +23,19 @@ http.createServer((req, res) => {
 }).listen(process.env.PORT || 3000, () => console.log(`🌐 Web server on port ${process.env.PORT || 3000}`));
 
 // ───────────── client + lavalink ─────────────
+// Device badge shown on the avatar next to the status (console/gamepad icon like F.R.I.D.A.Y).
+// Change with env DEVICE_BADGE: 'Discord Embedded' (console icon), 'Discord Android' (phone), 'Discord Client' (desktop)
+const DEVICE_BADGE = process.env.DEVICE_BADGE || 'Discord Embedded';
+try {
+  const wsPath = require.resolve('@discordjs/ws', { paths: [require.resolve('discord.js')] });
+  const { DefaultWebSocketManagerOptions } = require(wsPath);
+  DefaultWebSocketManagerOptions.identifyProperties.browser = DEVICE_BADGE;
+} catch (e) {
+  console.warn('Could not set device badge:', e.message);
+}
+
 const client = new Client({
+  ws: { properties: { browser: DEVICE_BADGE } },
   intents: [
     GatewayIntentBits.Guilds,
     GatewayIntentBits.GuildMessages,
@@ -36,8 +48,6 @@ const client = new Client({
 // Override with LAVALINK_NODES (JSON) or a single node via LAVALINK_HOST/PASSWORD/SECURE.
 const DEFAULT_NODES = [
   { name: 'Millo',     url: 'lava-v4.millohost.my.id:443',  auth: 'https://discord.gg/mjS5J2K3ep', secure: true },
-  { name: 'Trinium',   url: 'lavalink-v4.triniumhost.com:443', auth: 'free', secure: true },
-  { name: 'Trinium-2', url: 'lavalink.triniumhost.com:4333', auth: 'free', secure: false },
   { name: 'Jirayu',    url: 'lavalink.jirayu.net:443',      auth: 'youshallnotpass', secure: true },
 ];
 
@@ -92,22 +102,26 @@ const E = (s) => {
   return { animated: !!m[1], name: m[2], id: m[3] };
 };
 const EMOJI = {
-  prev:    E('<:emoji_53:1577038244972072960>'),
-  rew10:   E('<:emoji_54:1577038867050004570>'),
-  pause:   E('<:emoji_55:1577040385958477844>'),
-  fwd10:   E('<:emoji_56:1577041407305064499>'),
-  queue:   E('<:emoji_57:1577041708510871562>'),
-  shuffle: E('<:emoji_58:1577041958772150494>'),
-  rew30:   E('<:emoji_59:1577043150046761135>'),
-  stop:    E('<:emoji_57:1577043491836526745>'),
-  fwd30:   E('<:emoji_58:1577043632635252828>'),
-  loop:    E('<:emoji_59:1577043796506443797>'),
+  replay:  E('<:Spotify_Refresh:1545372548768735242>'),
+  prev:    E('<:Spotify_Previous:1500400948780994671>'),
+  pause:   E('<:Spotify_Pause:1545367535673679933>'),
+  next:    E('<:Spotify_Next:1545369216729747527>'),
+  queue:   E('<:Spotify_Queue:1545369789982056528>'),
+  shuffle: E('<:Spotify_Shuffle:1500401006742208593>'),
+  rew:     E('<:nextpage:1545370114466123857>'),
+  stop:    E('<:emoji_50:1545382946364727296>'),
+  fwd:     E('<:lastpage:1545372852637671536>'),
+  loop:    E('<:Spotify_Repeat:1545370665060671538>'),
 };
 
 // ───────────── help-centre emojis (swap here if you like) ─────────────
 const PINK = '<:pinkribbonbloom:1577259121223401555>';   // replaces bullet points
 const MAIN_EMOJI = '<:emoji_1:1577259320142463026>';     // shown above the categories
-const NAV = { prev: '⏮️', del: '🗑️', next: '⏭️' };        // help buttons
+const NAV = {                                              // help buttons
+  prev: E('<:Spotify_Previous:1500400948780994671>'),
+  del:  E('<:Trash:1550881879371153568>'),
+  next: E('<:Spotify_Next:1545369216729747527>'),
+};
 const SUPPORT_URL = process.env.SUPPORT_URL || '';        // optional support server link
 
 // ───────────── audio filters ─────────────
@@ -153,19 +167,19 @@ function controlRows(st) {
   const btn = (id, style) => new ButtonBuilder().setCustomId(`mp:${id}`).setEmoji(EMOJI[id]).setStyle(style);
   const S = ButtonStyle.Secondary;
   const row1 = new ActionRowBuilder().addComponents(
-    btn('prev', S), btn('rew10', S),
+    btn('replay', S), btn('prev', S),
     btn('pause', st.paused ? ButtonStyle.Primary : ButtonStyle.Success),
-    btn('fwd10', S), btn('queue', S),
+    btn('next', S), btn('queue', S),
   );
   const row2 = new ActionRowBuilder().addComponents(
-    btn('shuffle', S), btn('rew30', S), btn('stop', ButtonStyle.Danger), btn('fwd30', S),
+    btn('shuffle', S), btn('rew', S), btn('stop', ButtonStyle.Danger), btn('fwd', S),
     btn('loop', st.loop === 'track' ? ButtonStyle.Primary : S),
   );
   const select = new ActionRowBuilder().addComponents(
     new StringSelectMenuBuilder()
       .setCustomId('mp:filter')
       .setPlaceholder('🎛️ Select an audio filter...')
-      .addOptions(Object.entries(FILTERS).map(([value, f]) => ({ label: f.label, value, emoji: f.emoji }))),
+      .addOptions(Object.entries(FILTERS).map(([value, f]) => ({ label: f.label, value }))),
   );
   return [row1, row2, select];
 }
@@ -452,10 +466,10 @@ client.on('interactionCreate', async (i) => {
         shuffleQueue(st.queue);
         return eph('🔀 Queue shuffled.');
       case 'prev': await i.deferUpdate(); return void (await playPrevious(st));
-      case 'rew10': await i.deferUpdate(); return void (await seekBy(st, -10000));
-      case 'fwd10': await i.deferUpdate(); return void (await seekBy(st, 10000));
-      case 'rew30': await i.deferUpdate(); return void (await seekBy(st, -30000));
-      case 'fwd30': await i.deferUpdate(); return void (await seekBy(st, 30000));
+      case 'replay': await i.deferUpdate(); return void (await seekTo(st, 0));
+      case 'next': await i.deferUpdate(); return void (await skipCurrent(st));
+      case 'rew': await i.deferUpdate(); return void (await seekBy(st, -10000));
+      case 'fwd': await i.deferUpdate(); return void (await seekBy(st, 10000));
       case 'pause': await i.deferUpdate(); return void (await setPaused(st, !st.paused));
       case 'loop': await i.deferUpdate(); return void (await setLoop(st, st.loop === 'track' ? 'off' : 'track'));
       case 'stop': await i.deferUpdate(); return void (await stopPlayback(i.guildId));
@@ -570,7 +584,7 @@ function buildHelp(page, owner) {
   const botName = client.user.username;
 
   const container = new ContainerBuilder()
-    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# ${botName.toUpperCase()} - Help Centre !!`))
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# ${botName} - Help Centre !!`))
     .addSeparatorComponents(sep())
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(
       `### ${PINK} TYPE - \`MUSIC\`\n### ${PINK} SERVING - \`${users.toLocaleString('en-US')} users\`\n### ${PINK} PREFIX - \`${PREFIX}\``,
@@ -601,7 +615,7 @@ function buildHelp(page, owner) {
       new ButtonBuilder().setCustomId(`help:go:${page + 1}:${owner}`).setEmoji(NAV.next).setStyle(ButtonStyle.Secondary),
     ))
     .addSeparatorComponents(sep())
-    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# @${botName} - ${STATUS_TEXT}`));
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ${botName} by 𝗪ɪɴᴅꜱ-𝗗ᴇᴠ™`));
 
   const components = [container];
   if (SUPPORT_URL) {
