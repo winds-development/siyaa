@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: music-bot
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node index.js
+    healthCheckPath: /
+    envVars:
+      - key: TOKEN
+        sync: false
+      - key: NODE_VERSION
+        value: 20.18.0
+      - key: PREFIX
+        value: "."
+      - key: STATUS_TEXT
+        value: good listeners
