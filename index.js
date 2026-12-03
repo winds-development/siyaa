@@ -8,7 +8,9 @@ const {
   MediaGalleryBuilder, MediaGalleryItemBuilder,
   ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder,
 } = require('discord.js');
-const { Shoukaku, Connectors } = require('shoukaku');
+const shoukakuLib = require('shoukaku');
+const { Shoukaku, Connectors } = shoukakuLib;
+const State = shoukakuLib.State || {};
 const { drawCard, loadArt } = require('./card');
 
 const PREFIX = process.env.PREFIX || '.';
@@ -50,8 +52,15 @@ const client = new Client({
 // Free public Lavalink v4 nodes (several, so the bot keeps working if one is down).
 // Override with LAVALINK_NODES (JSON) or a single node via LAVALINK_HOST/PASSWORD/SECURE.
 const DEFAULT_NODES = [
-  { name: 'Millo',     url: 'lava-v4.millohost.my.id:443',  auth: 'https://discord.gg/mjS5J2K3ep', secure: true },
-  { name: 'Jirayu',    url: 'lavalink.jirayu.net:443',      auth: 'youshallnotpass', secure: true },
+  { name: 'Heaven-IN', url: 'lavalink.heavencloud.in:443',    auth: 'heavencloud', secure: true },
+  { name: 'Heaven-SG', url: 'sg.lavalink.heavencloud.in:443', auth: 'heavencloud', secure: true },
+  { name: 'Heaven-US', url: 'us.lavalink.heavencloud.in:443', auth: 'heavencloud', secure: true },
+  { name: 'Heaven-EU', url: 'eu.lavalink.heavencloud.in:443', auth: 'heavencloud', secure: true },
+  { name: 'Nazha-US',  url: 'lavalink.nazha.online:443',      auth: 'nazhafreelava', secure: true },
+  { name: 'Nazha-SG3', url: 'sg-3.nazha.online:443',          auth: 'https://discord.gg/XeSCnk57ZF', secure: true },
+  { name: 'Millo-1',   url: 'lava-v4.millohost.my.id:443',    auth: 'https://discord.gg/mjS5J2K3ep', secure: true },
+  { name: 'Millo-2',   url: 'lava4.millohost.my.id:443',      auth: 'https://discord.gg/mjS5J2K3ep', secure: true },
+  { name: 'Jirayu',    url: 'lavalink.jirayu.net:443',        auth: 'youshallnotpass', secure: true },
 ];
 
 function loadNodes() {
@@ -83,7 +92,13 @@ function tryRestore() {
   }
 }
 shoukaku.on('ready', (name) => { console.log(`✅ Lavalink node "${name}" connected`); nodeReady = true; tryRestore(); });
-shoukaku.on('error', (name, err) => console.error(`❌ Node ${name} error:`, err.message));
+const lastNodeErr = new Map();
+shoukaku.on('error', (name, err) => {
+  const now = Date.now();
+  if (now - (lastNodeErr.get(name) || 0) < 60000) return; // log each node's error at most once a minute
+  lastNodeErr.set(name, now);
+  console.error(`❌ Node ${name} error:`, err.message);
+});
 shoukaku.on('close', (name, code) => console.warn(`⚠️ Node ${name} closed (${code})`));
 shoukaku.on('disconnect', (name) => console.warn(`⚠️ Node ${name} disconnected`));
 
@@ -571,6 +586,7 @@ const HELP = [
   ] },
   { title: 'UTILITY CMD', cmds: [
     ['ping', [], '', 'Check bot and Lavalink latency'],
+    ['nodes', ['lavalink'], '', 'Show which Lavalink nodes are connected'],
     ['stats', ['info', 'botinfo'], '', 'Bot statistics'],
     ['uptime', [], '', 'How long the bot has been online'],
     ['invite', [], '', 'Get the bot invite link'],
@@ -907,6 +923,14 @@ def(['filter', 'fx', 'filters'], async (message, args) => {
     return reply(message, `🎛️ Filter: **${FILTERS[key].label}**`);
   }
   reply(message, `Usage: \`${PREFIX}filter <name>\`\nAvailable: ${Object.keys(FILTERS).map((k) => `\`${k}\``).join(', ')}`);
+});
+
+def(['nodes', 'lavalink'], async (message) => {
+  const lines = [...shoukaku.nodes.values()].map((n) => {
+    const st = String(State[n.state] ?? n.state);
+    return `${st === 'CONNECTED' ? '✅' : '❌'} **${n.name}** — ${st.toLowerCase()}`;
+  });
+  reply(message, `🎚️ **Lavalink nodes**\n${lines.join('\n') || 'No nodes configured.'}`);
 });
 
 def(['ping'], async (message) => {
